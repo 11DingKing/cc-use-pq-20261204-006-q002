@@ -67,6 +67,57 @@ function checkRelease(state, release, issue) {
   }
 }
 
+function checkCombos(state, issue) {
+  for (const rule of Object.values(state.comboRules ?? {})) {
+    const expectedSeal = hash({ collection: rule.collection, name: rule.name, clues: rule.clues,
+      parts: rule.parts, note: rule.note });
+    if (rule.seal !== expectedSeal) issue('combo_rule_seal', '受限组合规则摘要不符');
+    if (rule.clues.some((key) => {
+      const node = own(state.nodes, key);
+      return !node || node.form !== 'source' || node.collection !== rule.collection;
+    })) issue('combo_rule_clue', '组合线索引用了不存在、非原始或跨资料集的资料');
+    for (const part of rule.parts ?? []) {
+      if (!Array.isArray(part) || part.some((clue) => !rule.clues.includes(clue))) {
+        issue('combo_rule_part', '组合部分超出保护范围');
+      }
+    }
+  }
+  for (const waiver of Object.values(state.comboWaivers ?? {})) {
+    const rule = own(state.comboRules, waiver.rule);
+    if (!rule) {
+      issue('combo_waiver_rule', '组合特批引用了不存在的规则');
+      continue;
+    }
+    if (waiver.seal !== rule.seal) issue('combo_waiver_seal', '特批绑定的规则摘要不符');
+    const person = own(state.registry.people, waiver.recipient);
+    if (!person || !person.collections.includes(waiver.collection) ||
+      !person.roles.includes('recipient')) {
+      issue('combo_waiver_recipient', '特批接收方不在该资料集');
+    }
+    if (waiver.by === rule.by) issue('combo_waiver_independence', '特批人与规则登记人未分离');
+    if (!(waiver.start < waiver.end)) issue('combo_waiver_window', '特批时间窗口无效');
+  }
+  for (const release of Object.values(state.releases)) {
+    for (const [recipient, delivery] of Object.entries(release.deliveries)) {
+      for (const basis of delivery.combo ?? []) {
+        const rule = own(state.comboRules, basis.rule);
+        if (!rule) {
+          issue('combo_basis_rule', '领取组合依据引用了不存在的规则');
+          continue;
+        }
+        if (basis.outcome === 'waived') {
+          const waiver = own(state.comboWaivers, basis.waiver);
+          const valid = waiver && waiver.rule === rule.id && waiver.recipient === recipient &&
+            !waiver.revoked && waiver.start <= delivery.collected && delivery.collected < waiver.end;
+          if (!valid) issue('combo_basis_waiver', '领取记录的特批依据在领取时刻不成立');
+        } else if (basis.outcome !== 'clear') {
+          issue('combo_basis_outcome', '领取组合结论非法');
+        }
+      }
+    }
+  }
+}
+
 export function inspectState(state, actor) {
   globalAudit(state, actor);
   const issues = [];
@@ -76,6 +127,9 @@ export function inspectState(state, actor) {
   for (const item of Object.values(state.releases)) {
     checkRelease(state, item, (field, description) => issues.push({ id: item.id, field, description }));
   }
+  checkCombos(state, (field, description) => issues.push({ id: 'combos', field, description }));
   return { status: issues.length ? 'inconsistent' : 'consistent', issues,
-    nodes: Object.keys(state.nodes).length, releases: Object.keys(state.releases).length };
+    nodes: Object.keys(state.nodes).length, releases: Object.keys(state.releases).length,
+    comboRules: Object.keys(state.comboRules ?? {}).length,
+    comboWaivers: Object.keys(state.comboWaivers ?? {}).length };
 }

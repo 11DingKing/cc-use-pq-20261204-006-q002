@@ -9,6 +9,7 @@ import { clock, fields, own, requireFact } from '../rights/values.mjs';
 import { download } from '../distribution/receipts.mjs';
 import { intended, releaseOf, releaseStatus } from '../distribution/outbox.mjs';
 import { influence, pendingStops, selectPage } from './impact.mjs';
+import { comboCheckView, comboEvidenceView, comboRulesView } from '../combos/views.mjs';
 
 function lineage(state, actor, raw) {
   fields(raw, ['node']);
@@ -80,6 +81,7 @@ const views = { lineage, coverage, detail, releases, influence, 'pending-stops':
   'next-window': nextWindow, 'language-coverage': languageCoverage,
   'preview-stop': previewStop, 'receipt-matrix': receiptMatrix, 'release-evidence': releaseEvidence, 'compare-releases': compareRelease,
   'grant-inventory': grantInventory, 'notice-inbox': noticeInbox, 'resolution-history': resolutionHistory,
+  'combo-rules': comboRulesView, 'combo-evidence': comboEvidenceView, 'combo-check': comboCheckView,
 };
 
 export function query(state, actor, raw, atValue, { historical = false } = {}) {

@@ -1,5 +1,6 @@
 import { nodeOf } from '../lineage/nodes.mjs';
 import { recheck } from '../lineage/vetting.mjs';
+import { assertComboCollect } from '../combos/engine.mjs';
 import { allowed } from '../rights/registry.mjs';
 import { clock, digest, fields, hash, id, own, pick, requireFact, text } from '../rights/values.mjs';
 import { releaseOf, releaseStatus } from './outbox.mjs';
@@ -28,10 +29,14 @@ export function collect(state, actor, raw, context) {
   accessible(state, item, actor, context.now);
   const former = own(item.deliveries, actor);
   if (former) return { release: item.id, recipient: actor, digest: former.digest, status: 'collected' };
+  // Restricted-combination gate: actual prior deliveries for this recipient
+  // only, normalized to original-source clues across every purpose.
+  const combo = assertComboCollect(state, actor, item, context.now);
   const output = packet(state, item, actor);
   item.deliveries[actor] = { digest: output.digest, collected: context.now, request: context.request,
-    verified: null, stop: null };
-  return { release: item.id, recipient: actor, digest: output.digest, status: 'collected' };
+    verified: null, stop: null, combo: combo.length ? combo : null };
+  return { release: item.id, recipient: actor, digest: output.digest, status: 'collected',
+    ...(combo.length ? { combo } : {}) };
 }
 
 export function download(state, actor, raw, at) {

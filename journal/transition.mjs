@@ -6,6 +6,7 @@ import { holdNode, recoverNode } from '../lineage/holds.mjs';
 import { approveRelease, invalidateMatching, proposeRelease, publishRelease, withdrawRelease } from '../distribution/outbox.mjs';
 import { collect, confirmCollection, acknowledgeStop, reviewStop, resubmitStop } from '../distribution/receipts.mjs';
 import { processExpired } from '../distribution/expiration.mjs';
+import { registerComboRule, approveComboWaiver } from '../combos/rulebook.mjs';
 
 function withdraw(state, actor, raw, context) {
   const id = withdrawGrant(state, actor, raw, context);
@@ -29,6 +30,7 @@ const handlers = {
   'publish-release': publishRelease, 'withdraw-release': withdrawRelease,
   collect, 'confirm-collection': confirmCollection,
   'ack-stop': acknowledgeStop, 'review-stop': reviewStop, 'resubmit-stop': resubmitStop, 'process-expired': processExpired,
+  'register-combo-rule': registerComboRule, 'approve-combo': approveComboWaiver,
 };
 
 export function apply(previous, entry) {
@@ -42,7 +44,7 @@ export function apply(previous, entry) {
     const registry = loadRegistry(operation.registry);
     const state = {
       at: now, registry, nodes: {}, grants: {}, holds: {}, holdHistory: {},
-      recoveryProofs: {}, releases: {},
+      recoveryProofs: {}, releases: {}, comboRules: {}, comboWaivers: {},
     };
     globalAudit(state, actor);
     return { state, answer: { status: 'initialized', collections: Object.keys(registry.collections).length } };
